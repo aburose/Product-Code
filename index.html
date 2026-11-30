@@ -1,0 +1,979 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>منشئ باركود المنتجات الاحترافي | Barcode Studio</title>
+    
+    <!-- Google Fonts: Cairo -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Cairo', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- JsBarcode Library -->
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+    
+    <!-- jsPDF Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        body {
+            font-family: 'Cairo', sans-serif;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(156, 163, 175, 0.5);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(107, 114, 128, 0.8);
+        }
+
+        /* Print Styles */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #printable-area, #printable-area * {
+                visibility: visible;
+            }
+            #printable-area {
+                position: fixed;
+                left: 50%;
+                top: 50%;
+                transform: translate(-50%, -50%);
+                box-shadow: none !important;
+                border: 1px solid #e2e8f0 !important;
+            }
+        }
+
+        /* Subtle Checkerboard Pattern for Preview Canvas */
+        .preview-pattern {
+            background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+            background-size: 16px 16px;
+        }
+        .dark .preview-pattern {
+            background-image: radial-gradient(#334155 1px, transparent 1px);
+            background-size: 16px 16px;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col selection:bg-indigo-500 selection:text-white">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-5 left-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Header / Navbar -->
+    <header class="sticky top-0 z-30 backdrop-blur-md bg-white/80 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center text-white shadow-lg shadow-indigo-500/30">
+                    <i data-lucide="scan-barcode" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-l from-indigo-600 to-violet-600 dark:from-indigo-400 dark:to-violet-400">
+                        استوديو الباركود
+                    </h1>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">تصميم وتصدير ملصقات المنتجات باحترافية</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- History Drawer Trigger -->
+                <button onclick="toggleHistoryModal()" class="flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-all">
+                    <i data-lucide="history" class="w-4 h-4 text-indigo-500"></i>
+                    <span class="hidden sm:inline">السجل المحفوظ</span>
+                    <span id="history-badge" class="bg-indigo-100 dark:bg-indigo-900/60 text-indigo-600 dark:text-indigo-300 text-xs px-1.5 py-0.5 rounded-full font-bold">0</span>
+                </button>
+
+                <!-- Theme Toggle Button -->
+                <button id="theme-toggle" aria-label="تبديل المظهر" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-all border border-transparent dark:border-slate-700">
+                    <i data-lucide="sun" class="w-5 h-5 hidden dark:block text-amber-400"></i>
+                    <i data-lucide="moon" class="w-5 h-5 block dark:hidden text-slate-600"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+            
+            <!-- Right Column: Controls & Configuration (7 Cols on Desktop) -->
+            <div class="lg:col-span-7 space-y-6">
+                
+                <!-- Card 1: Barcode Data & Symbology -->
+                <section class="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200/80 dark:border-slate-800">
+                    <div class="flex items-center justify-between mb-5">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                                <i data-lucide="hash" class="w-4 h-4"></i>
+                            </span>
+                            <h2 class="text-base sm:text-lg font-bold">بيانات الباركود الأساسية</h2>
+                        </div>
+                        <button type="button" onclick="generateRandomCode()" class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 px-3 py-1.5 rounded-lg transition-colors">
+                            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                            <span>توليد رقم تلقائي</span>
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <!-- Barcode Format -->
+                        <div>
+                            <label for="barcode-format" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">نوع الترميز (Format)</label>
+                            <select id="barcode-format" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 px-3.5 py-2.5 text-sm font-medium focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all">
+                                <option value="CODE128" selected>CODE 128 (قياسي شامل - أرقام وحروف)</option>
+                                <option value="EAN13">EAN-13 (تجاري عالمي - 12 أو 13 رقم)</option>
+                                <option value="EAN8">EAN-8 (منتجات صغيرة - 7 أو 8 أرقام)</option>
+                                <option value="UPC">UPC-A (أمريكي/كندي - 11 أو 12 رقم)</option>
+                                <option value="CODE39">CODE 39 (صناعي - أرقام وحروف كبيرة)</option>
+                                <option value="ITF14">ITF-14 (صناديق الشحن - 13 أو 14 رقم)</option>
+                            </select>
+                        </div>
+
+                        <!-- Barcode Value -->
+                        <div>
+                            <label for="barcode-value" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">قيمة الباركود / رمز SKU</label>
+                            <div class="relative">
+                                <input type="text" id="barcode-value" value="PROD-2026-8841" placeholder="أدخل الرقم أو الرمز..." dir="ltr"
+                                    class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 pl-10 pr-3.5 py-2.5 text-sm font-mono font-semibold text-left focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all">
+                                <button type="button" onclick="copyBarcodeValue()" title="نسخ الرمز" class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 p-1">
+                                    <i data-lucide="copy" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Validation Error Banner -->
+                    <div id="validation-error" class="hidden mt-3 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/60 flex items-start gap-2.5 text-rose-700 dark:text-rose-300 text-xs sm:text-sm">
+                        <i data-lucide="alert-circle" class="w-4 h-4 shrink-0 mt-0.5 text-rose-500"></i>
+                        <span id="validation-error-text">تنسيق القيمة غير متوافق مع نوع الباركود المختار.</span>
+                    </div>
+                </section>
+
+                <!-- Card 2: Product Label Details -->
+                <section class="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200/80 dark:border-slate-800">
+                    <div class="flex items-center justify-between mb-5">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                                <i data-lucide="tag" class="w-4 h-4"></i>
+                            </span>
+                            <div>
+                                <h2 class="text-base sm:text-lg font-bold">تفاصيل ملصق المنتج (اختياري)</h2>
+                            </div>
+                        </div>
+
+                        <!-- Toggle Full Sticker Mode -->
+                        <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                            <span class="text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-400">وضع الملصق الكامل</span>
+                            <input type="checkbox" id="enable-label" checked class="sr-only peer">
+                            <div class="relative w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:right-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-slate-600 peer-checked:bg-emerald-500"></div>
+                        </label>
+                    </div>
+
+                    <div id="label-fields-container" class="grid grid-cols-1 sm:grid-cols-12 gap-4 transition-opacity duration-200">
+                        <!-- Product Name -->
+                        <div class="sm:col-span-6">
+                            <label for="product-name" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">اسم المنتج</label>
+                            <input type="text" id="product-name" value="سماعة رأس لاسلكية برو" placeholder="مثال: قميص قطني فاخر"
+                                class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 px-3.5 py-2.5 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all">
+                        </div>
+
+                        <!-- Price -->
+                        <div class="sm:col-span-3">
+                            <label for="product-price" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">السعر</label>
+                            <input type="text" id="product-price" value="249.00" placeholder="0.00" dir="ltr"
+                                class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 px-3.5 py-2.5 text-sm text-left font-semibold focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all">
+                        </div>
+
+                        <!-- Currency -->
+                        <div class="sm:col-span-3">
+                            <label for="product-currency" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">العملة</label>
+                            <select id="product-currency" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 px-3 py-2.5 text-sm font-medium focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all">
+                                <option value="ر.س" selected>ر.س (SAR)</option>
+                                <option value="د.إ">د.إ (AED)</option>
+                                <option value="د.ك">د.ك (KWD)</option>
+                                <option value="ج.م">ج.م (EGP)</option>
+                                <option value="$">$ (USD)</option>
+                                <option value="€">€ (EUR)</option>
+                                <option value="">بدون عملة</option>
+                            </select>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Card 3: Visual Styling & Dimensions -->
+                <section class="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200/80 dark:border-slate-800">
+                    <div class="flex items-center gap-2.5 mb-5">
+                        <span class="w-8 h-8 rounded-lg bg-violet-50 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400 flex items-center justify-center">
+                            <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+                        </span>
+                        <h2 class="text-base sm:text-lg font-bold">تخصيص المظهر والأبعاد</h2>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-5 mb-6">
+                        <!-- Bar Width -->
+                        <div>
+                            <div class="flex justify-between text-xs font-semibold mb-1.5">
+                                <span class="text-slate-600 dark:text-slate-400">سُمك الخطوط</span>
+                                <span id="width-val" class="text-indigo-600 dark:text-indigo-400 font-mono">2.0 px</span>
+                            </div>
+                            <input type="range" id="bar-width" min="1" max="4" step="0.5" value="2" class="w-full accent-indigo-600 cursor-pointer">
+                        </div>
+
+                        <!-- Bar Height -->
+                        <div>
+                            <div class="flex justify-between text-xs font-semibold mb-1.5">
+                                <span class="text-slate-600 dark:text-slate-400">ارتفاع الباركود</span>
+                                <span id="height-val" class="text-indigo-600 dark:text-indigo-400 font-mono">80 px</span>
+                            </div>
+                            <input type="range" id="bar-height" min="35" max="150" step="5" value="80" class="w-full accent-indigo-600 cursor-pointer">
+                        </div>
+
+                        <!-- Font Size -->
+                        <div>
+                            <div class="flex justify-between text-xs font-semibold mb-1.5">
+                                <span class="text-slate-600 dark:text-slate-400">حجم خط الرقم</span>
+                                <span id="fontsize-val" class="text-indigo-600 dark:text-indigo-400 font-mono">16 px</span>
+                            </div>
+                            <input type="range" id="font-size" min="10" max="26" step="1" value="16" class="w-full accent-indigo-600 cursor-pointer">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-slate-100 dark:border-slate-800 items-center">
+                        <!-- Barcode Color -->
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">لون خطوط الباركود</label>
+                            <div class="flex items-center gap-2">
+                                <input type="color" id="line-color" value="#0f172a" class="w-9 h-9 rounded-lg border-0 cursor-pointer bg-transparent">
+                                <span id="line-color-hex" class="text-xs font-mono text-slate-500 uppercase">#0F172A</span>
+                            </div>
+                        </div>
+
+                        <!-- Background Color -->
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">لون خلفية الملصق</label>
+                            <div class="flex items-center gap-2">
+                                <input type="color" id="bg-color" value="#ffffff" class="w-9 h-9 rounded-lg border-0 cursor-pointer bg-transparent">
+                                <span id="bg-color-hex" class="text-xs font-mono text-slate-500 uppercase">#FFFFFF</span>
+                            </div>
+                        </div>
+
+                        <!-- Display Text Toggle -->
+                        <div class="flex sm:justify-end">
+                            <label class="inline-flex items-center gap-2.5 cursor-pointer select-none bg-slate-50 dark:bg-slate-800/80 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 w-full sm:w-auto justify-between">
+                                <span class="text-xs font-semibold text-slate-700 dark:text-slate-300">إظهار النص أسفل الرمز</span>
+                                <input type="checkbox" id="display-value" checked class="w-4 h-4 text-indigo-600 rounded accent-indigo-600">
+                            </label>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Left Column: Live Preview & Export Actions (5 Cols on Desktop) -->
+            <div class="lg:col-span-5 lg:sticky lg:top-24 space-y-6">
+                
+                <!-- Live Preview Card -->
+                <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-md border border-slate-200/80 dark:border-slate-800 overflow-hidden">
+                    <div class="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/60 dark:bg-slate-800/40">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                            <span class="text-sm font-bold">المعاينة الحية للملصق</span>
+                        </div>
+                        <button type="button" onclick="window.print()" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 bg-white dark:bg-slate-800 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 shadow-sm transition-all">
+                            <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                            <span>طباعة مباشرة</span>
+                        </button>
+                    </div>
+
+                    <!-- Preview Canvas Stage -->
+                    <div class="p-6 sm:p-10 min-h-[290px] flex items-center justify-center preview-pattern overflow-x-auto">
+                        
+                        <!-- Printable Sticker Container -->
+                        <div id="printable-area" style="background-color: #ffffff; color: #0f172a;" class="rounded-xl p-5 shadow-xl border border-slate-200/90 transition-all duration-200 flex flex-col items-center justify-center text-center max-w-full">
+                            
+                            <!-- Product Title Header (Shown when Label Mode is Active) -->
+                            <div id="preview-header" class="w-full mb-2 px-1">
+                                <p id="preview-product-name" class="font-bold text-base leading-snug break-words">سماعة رأس لاسلكية برو</p>
+                            </div>
+
+                            <!-- SVG Barcode Target -->
+                            <div class="max-w-full overflow-hidden flex justify-center">
+                                <svg id="barcode-svg" class="max-w-full h-auto"></svg>
+                            </div>
+
+                            <!-- Product Price Footer (Shown when Label Mode is Active & Price provided) -->
+                            <div id="preview-footer" class="w-full mt-2 pt-2 border-t border-dashed border-current/20 flex items-center justify-center gap-1.5">
+                                <span class="text-xs opacity-75 font-semibold">السعر:</span>
+                                <span id="preview-product-price" class="font-extrabold text-lg tracking-tight">249.00 ر.س</span>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <!-- Export Controls Section -->
+                    <div class="p-5 bg-slate-50/80 dark:bg-slate-900 border-t border-slate-200/80 dark:border-slate-800 space-y-4">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">حفظ وتصدير الملف</span>
+                            <select id="pdf-layout" class="text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 font-medium outline-none">
+                                <option value="single">PDF: ملصق مفرد (مقاس مخصص)</option>
+                                <option value="a4-grid">PDF: صفحة A4 متعددة (12 ملصق)</option>
+                            </select>
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-2.5">
+                            <!-- Export PNG -->
+                            <button type="button" onclick="exportBarcode('png')" class="flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-bold text-xs sm:text-sm shadow-md shadow-indigo-600/20 transition-all">
+                                <i data-lucide="image" class="w-5 h-5"></i>
+                                <span>حفظ PNG</span>
+                            </button>
+
+                            <!-- Export JPG -->
+                            <button type="button" onclick="exportBarcode('jpg')" class="flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-bold text-xs sm:text-sm shadow-md shadow-emerald-600/20 transition-all">
+                                <i data-lucide="file-image" class="w-5 h-5"></i>
+                                <span>حفظ JPG</span>
+                            </button>
+
+                            <!-- Export PDF -->
+                            <button type="button" onclick="exportBarcode('pdf')" class="flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-[0.98] text-white font-bold text-xs sm:text-sm shadow-md shadow-rose-600/20 transition-all">
+                                <i data-lucide="file-text" class="w-5 h-5"></i>
+                                <span>حفظ PDF</span>
+                            </button>
+                        </div>
+
+                        <button type="button" onclick="saveCurrentToHistory(true)" class="w-full py-2.5 px-4 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300 flex items-center justify-center gap-2 transition-colors">
+                            <i data-lucide="bookmark-plus" class="w-4 h-4 text-indigo-500"></i>
+                            <span>حفظ في سجل المنتجات السريع</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Quick Tips Card -->
+                <div class="rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/50 p-4 flex items-start gap-3">
+                    <i data-lucide="lightbulb" class="w-5 h-5 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5"></i>
+                    <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                        <strong>نصيحة للقراءة المثالية:</strong> للحصول على أفضل استجابة من أجهزة قارئ الباركود (Scanner)، حافظ على تباين عالٍ بين لون الخطوط والخلفية (مثل الأسود على الأبيض).
+                    </p>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- History Modal / Drawer -->
+    <div id="history-modal" class="fixed inset-0 z-50 hidden">
+        <div class="fixed inset-0 bg-slate-950/60 backdrop-blur-sm transition-opacity" onclick="toggleHistoryModal()"></div>
+        <div class="fixed inset-y-0 left-0 max-w-md w-full bg-white dark:bg-slate-900 shadow-2xl border-r border-slate-200 dark:border-slate-800 flex flex-col z-10">
+            <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="history" class="w-5 h-5 text-indigo-500"></i>
+                    <h3 class="font-bold text-lg">سجل الباركود المحفوظ</h3>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="clearHistory()" class="text-xs text-rose-500 hover:underline px-2 py-1">مسح الكل</button>
+                    <button onclick="toggleHistoryModal()" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+            <div id="history-list" class="flex-1 overflow-y-auto p-4 space-y-3">
+                <!-- Populated dynamically via JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Application Logic -->
+    <script>
+        // Initialize Lucide Icons
+        lucide.createIcons();
+
+        // DOM Elements Reference
+        const els = {
+            format: document.getElementById('barcode-format'),
+            value: document.getElementById('barcode-value'),
+            enableLabel: document.getElementById('enable-label'),
+            labelFieldsContainer: document.getElementById('label-fields-container'),
+            productName: document.getElementById('product-name'),
+            productPrice: document.getElementById('product-price'),
+            productCurrency: document.getElementById('product-currency'),
+            barWidth: document.getElementById('bar-width'),
+            barHeight: document.getElementById('bar-height'),
+            fontSize: document.getElementById('font-size'),
+            lineColor: document.getElementById('line-color'),
+            bgColor: document.getElementById('bg-color'),
+            displayValue: document.getElementById('display-value'),
+            
+            // Value readouts
+            widthVal: document.getElementById('width-val'),
+            heightVal: document.getElementById('height-val'),
+            fontsizeVal: document.getElementById('fontsize-val'),
+            lineColorHex: document.getElementById('line-color-hex'),
+            bgColorHex: document.getElementById('bg-color-hex'),
+
+            // Preview Elements
+            printableArea: document.getElementById('printable-area'),
+            previewHeader: document.getElementById('preview-header'),
+            previewProductName: document.getElementById('preview-product-name'),
+            previewFooter: document.getElementById('preview-footer'),
+            previewProductPrice: document.getElementById('preview-product-price'),
+            barcodeSvg: document.getElementById('barcode-svg'),
+            validationError: document.getElementById('validation-error'),
+            validationErrorText: document.getElementById('validation-error-text'),
+            pdfLayout: document.getElementById('pdf-layout')
+        };
+
+        let isValidBarcode = true;
+
+        // ==========================================
+        // 1. Theme Management (Dark / Light Mode)
+        // ==========================================
+        const themeToggleBtn = document.getElementById('theme-toggle');
+        const htmlEl = document.documentElement;
+
+        function initTheme() {
+            const savedTheme = localStorage.getItem('barcode_studio_theme');
+            if (savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                htmlEl.classList.add('dark');
+                htmlEl.classList.remove('light');
+            } else {
+                htmlEl.classList.remove('dark');
+                htmlEl.classList.add('light');
+            }
+        }
+
+        themeToggleBtn.addEventListener('click', () => {
+            const isDark = htmlEl.classList.toggle('dark');
+            htmlEl.classList.toggle('light', !isDark);
+            localStorage.setItem('barcode_studio_theme', isDark ? 'dark' : 'light');
+        });
+
+        initTheme();
+
+        // ==========================================
+        // 2. Real-Time Barcode Rendering & Validation
+        // ==========================================
+        function getValidationHint(format) {
+            const hints = {
+                'EAN13': 'ترميز EAN-13 يتطلب إدخال 12 أو 13 رقماً فقط.',
+                'EAN8': 'ترميز EAN-8 يتطلب إدخال 7 أو 8 أرقام فقط.',
+                'UPC': 'ترميز UPC-A يتطلب إدخال 11 أو 12 رقماً فقط.',
+                'ITF14': 'ترميز ITF-14 يتطلب إدخال 13 أو 14 رقماً فقط.',
+                'CODE39': 'ترميز CODE 39 يقبل الأرقام والحروف الإنجليزية الكبيرة والرموز (- . $ / + % Space).',
+                'CODE128': 'يرجى إدخال نص أو أرقام صالحة (ASCII) لتوليد الباركود.'
+            };
+            return hints[format] || 'القيمة المدخلة غير متوافقة مع نوع الباركود المختار.';
+        }
+
+        function updateBarcode() {
+            const format = els.format.value;
+            const rawValue = els.value.value.trim();
+            const width = parseFloat(els.barWidth.value);
+            const height = parseInt(els.barHeight.value, 10);
+            const fontSize = parseInt(els.fontSize.value, 10);
+            const lineColor = els.lineColor.value;
+            const bgColor = els.bgColor.value;
+            const displayValue = els.displayValue.checked;
+
+            // Update UI Readouts
+            els.widthVal.textContent = `${width.toFixed(1)} px`;
+            els.heightVal.textContent = `${height} px`;
+            els.fontsizeVal.textContent = `${fontSize} px`;
+            els.lineColorHex.textContent = lineColor.toUpperCase();
+            els.bgColorHex.textContent = bgColor.toUpperCase();
+
+            // Update Sticker Colors & Label Fields
+            els.printableArea.style.backgroundColor = bgColor;
+            els.printableArea.style.color = lineColor;
+
+            const showLabel = els.enableLabel.checked;
+            els.labelFieldsContainer.style.opacity = showLabel ? '1' : '0.45';
+            els.labelFieldsContainer.style.pointerEvents = showLabel ? 'auto' : 'none';
+
+            const nameText = els.productName.value.trim();
+            const priceText = els.productPrice.value.trim();
+            const currencyText = els.productCurrency.value;
+
+            if (showLabel && nameText) {
+                els.previewHeader.classList.remove('hidden');
+                els.previewProductName.textContent = nameText;
+            } else {
+                els.previewHeader.classList.add('hidden');
+            }
+
+            if (showLabel && priceText) {
+                els.previewFooter.classList.remove('hidden');
+                els.previewProductPrice.textContent = `${priceText} ${currencyText}`.trim();
+            } else {
+                els.previewFooter.classList.add('hidden');
+            }
+
+            // Generate Barcode via JsBarcode
+            if (!rawValue) {
+                isValidBarcode = false;
+                els.validationError.classList.remove('hidden');
+                els.validationErrorText.textContent = 'حقل قيمة الباركود فارغ، يرجى إدخال رقم أو رمز.';
+                return;
+            }
+
+            try {
+                JsBarcode("#barcode-svg", rawValue, {
+                    format: format,
+                    width: width,
+                    height: height,
+                    fontSize: fontSize,
+                    lineColor: lineColor,
+                    background: bgColor,
+                    displayValue: displayValue,
+                    font: "monospace",
+                    fontOptions: "bold",
+                    margin: 6,
+                    valid: function(valid) {
+                        isValidBarcode = valid;
+                        if (valid) {
+                            els.validationError.classList.add('hidden');
+                        } else {
+                            els.validationError.classList.remove('hidden');
+                            els.validationErrorText.textContent = getValidationHint(format);
+                        }
+                    }
+                });
+            } catch (err) {
+                isValidBarcode = false;
+                els.validationError.classList.remove('hidden');
+                els.validationErrorText.textContent = getValidationHint(format);
+            }
+        }
+
+        // Random Code Generator matching selected symbology
+        function generateRandomCode() {
+            const format = els.format.value;
+            let result = '';
+            const randomDigits = (len) => Array.from({ length: len }, () => Math.floor(Math.random() * 10)).join('');
+
+            switch (format) {
+                case 'EAN13':
+                    result = '628' + randomDigits(9); // 12 digits (JsBarcode calculates 13th checksum automatically)
+                    break;
+                case 'EAN8':
+                    result = randomDigits(7);
+                    break;
+                case 'UPC':
+                    result = randomDigits(11);
+                    break;
+                case 'ITF14':
+                    result = randomDigits(13);
+                    break;
+                case 'CODE39':
+                    result = 'ITEM-' + Math.floor(1000 + Math.random() * 9000);
+                    break;
+                default:
+                    result = 'PRD-' + new Date().getFullYear() + '-' + Math.floor(10000 + Math.random() * 90000);
+            }
+
+            els.value.value = result;
+            updateBarcode();
+            showToast('تم توليد رمز جديد متوافق مع ' + format, 'success');
+        }
+
+        // Copy Value to Clipboard
+        function copyBarcodeValue() {
+            const text = els.value.value;
+            if (!text) return;
+            const tempInput = document.createElement('input');
+            tempInput.value = text;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            showToast('تم نسخ رمز الباركود إلى الحافظة', 'success');
+        }
+
+        // ==========================================
+        // 3. High-Resolution Canvas Rasterizer & Export (PNG, JPG, PDF)
+        // ==========================================
+        async function renderStickerToCanvas(scale = 3) {
+            return new Promise((resolve, reject) => {
+                if (!isValidBarcode) {
+                    showToast('يرجى تصحيح خطأ الباركود قبل التصدير', 'error');
+                    return reject('Invalid barcode');
+                }
+
+                const svgEl = els.barcodeSvg;
+                const svgData = new XMLSerializer().serializeToString(svgEl);
+                const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+                const url = URL.createObjectURL(svgBlob);
+
+                const img = new Image();
+                img.onload = function() {
+                    const showLabel = els.enableLabel.checked;
+                    const nameText = showLabel ? els.productName.value.trim() : '';
+                    const priceVal = showLabel ? els.productPrice.value.trim() : '';
+                    const currencyVal = els.productCurrency.value;
+                    const fullPriceText = priceVal ? `السعر: ${priceVal} ${currencyVal}`.trim() : '';
+
+                    const bgColor = els.bgColor.value;
+                    const textColor = els.lineColor.value;
+
+                    const paddingX = 28;
+                    const paddingY = 22;
+                    const headerHeight = nameText ? 34 : 0;
+                    const footerHeight = fullPriceText ? 36 : 0;
+
+                    const barcodeW = img.width;
+                    const barcodeH = img.height;
+
+                    const canvasW = Math.max(barcodeW + paddingX * 2, nameText ? 260 : barcodeW + paddingX * 2);
+                    const canvasH = barcodeH + paddingY * 2 + headerHeight + footerHeight;
+
+                    const canvas = document.createElement('canvas');
+                    canvas.width = canvasW * scale;
+                    canvas.height = canvasH * scale;
+
+                    const ctx = canvas.getContext('2d');
+                    ctx.scale(scale, scale);
+
+                    // Fill Background
+                    ctx.fillStyle = bgColor;
+                    ctx.fillRect(0, 0, canvasW, canvasH);
+
+                    // Subtle border for sticker definition
+                    ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(0.5, 0.5, canvasW - 1, canvasH - 1);
+
+                    let currentY = paddingY;
+
+                    // Draw Product Name Header
+                    if (nameText) {
+                        ctx.fillStyle = textColor;
+                        ctx.font = 'bold 16px "Cairo", sans-serif';
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText(nameText, canvasW / 2, currentY + 12, canvasW - 24);
+                        currentY += headerHeight;
+                    }
+
+                    // Draw Barcode Image centered
+                    const barcodeX = (canvasW - barcodeW) / 2;
+                    ctx.drawImage(img, barcodeX, currentY, barcodeW, barcodeH);
+                    currentY += barcodeH;
+
+                    // Draw Price Footer
+                    if (fullPriceText) {
+                        // Dashed divider line
+                        ctx.save();
+                        ctx.beginPath();
+                        ctx.setLineDash([4, 4]);
+                        ctx.strokeStyle = textColor;
+                        ctx.globalAlpha = 0.25;
+                        ctx.moveTo(paddingX, currentY + 6);
+                        ctx.lineTo(canvasW - paddingX, currentY + 6);
+                        ctx.stroke();
+                        ctx.restore();
+
+                        ctx.fillStyle = textColor;
+                        ctx.font = '800 17px "Cairo", sans-serif';
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText(fullPriceText, canvasW / 2, currentY + 24, canvasW - 24);
+                    }
+
+                    URL.revokeObjectURL(url);
+                    resolve({ canvas, width: canvasW, height: canvasH });
+                };
+                img.onerror = (e) => {
+                    URL.revokeObjectURL(url);
+                    reject(e);
+                };
+                img.src = url;
+            });
+        }
+
+        async function exportBarcode(type) {
+            try {
+                const { canvas, width, height } = await renderStickerToCanvas(3);
+                const cleanFileName = `barcode-${els.value.value.trim().replace(/[^a-zA-Z0-9-_]/g, '_') || 'product'}`;
+
+                if (type === 'png' || type === 'jpg') {
+                    const mime = type === 'png' ? 'image/png' : 'image/jpeg';
+                    const dataUrl = canvas.toDataURL(mime, 0.98);
+                    const link = document.createElement('a');
+                    link.download = `${cleanFileName}.${type}`;
+                    link.href = dataUrl;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    showToast(`تم تحميل الباركود بصيغة ${type.toUpperCase()} بنجاح`, 'success');
+                } else if (type === 'pdf') {
+                    const { jsPDF } = window.jspdf;
+                    const imgData = canvas.toDataURL('image/png');
+                    const layoutMode = els.pdfLayout.value;
+
+                    if (layoutMode === 'single') {
+                        // Exact label size PDF (in mm)
+                        const mmWidth = width * 0.264583;
+                        const mmHeight = height * 0.264583;
+                        const orientation = mmWidth > mmHeight ? 'l' : 'p';
+                        const pdf = new jsPDF({
+                            orientation: orientation,
+                            unit: 'mm',
+                            format: [mmWidth, mmHeight]
+                        });
+                        pdf.addImage(imgData, 'PNG', 0, 0, mmWidth, mmHeight);
+                        pdf.save(`${cleanFileName}.pdf`);
+                    } else {
+                        // A4 Sheet with 12 stickers (3 columns x 4 rows)
+                        const pdf = new jsPDF({
+                            orientation: 'p',
+                            unit: 'mm',
+                            format: 'a4'
+                        });
+                        const pageW = 210;
+                        const pageH = 297;
+                        const margin = 12;
+                        const cols = 3;
+                        const rows = 4;
+                        const cellW = (pageW - margin * 2) / cols;
+                        const cellH = (pageH - margin * 2) / rows;
+
+                        // Fit sticker proportionally inside cell
+                        const aspect = width / height;
+                        let drawW = cellW - 8;
+                        let drawH = drawW / aspect;
+                        if (drawH > cellH - 8) {
+                            drawH = cellH - 8;
+                            drawW = drawH * aspect;
+                        }
+
+                        for (let r = 0; r < rows; r++) {
+                            for (let c = 0; c < cols; c++) {
+                                const x = margin + c * cellW + (cellW - drawW) / 2;
+                                const y = margin + r * cellH + (cellH - drawH) / 2;
+                                pdf.addImage(imgData, 'PNG', x, y, drawW, drawH);
+                            }
+                        }
+                        pdf.save(`${cleanFileName}-A4-sheet.pdf`);
+                    }
+                    showToast('تم إنشاء وتحميل ملف PDF بنجاح', 'success');
+                }
+
+                // Auto-save to history on export
+                saveCurrentToHistory(false);
+
+            } catch (error) {
+                console.error(error);
+            }
+        }
+
+        // ==========================================
+        // 4. LocalStorage History Management
+        // ==========================================
+        const HISTORY_KEY = 'barcode_studio_history_v1';
+
+        function getHistory() {
+            try {
+                return JSON.parse(localStorage.getItem(HISTORY_KEY)) || [];
+            } catch {
+                return [];
+            }
+        }
+
+        function saveCurrentToHistory(notify = true) {
+            if (!isValidBarcode) {
+                if (notify) showToast('لا يمكن حفظ باركود غير صالح', 'error');
+                return;
+            }
+
+            const item = {
+                id: Date.now(),
+                format: els.format.value,
+                value: els.value.value.trim(),
+                name: els.productName.value.trim(),
+                price: els.productPrice.value.trim(),
+                currency: els.productCurrency.value,
+                enableLabel: els.enableLabel.checked,
+                lineColor: els.lineColor.value,
+                bgColor: els.bgColor.value,
+                date: new Date().toLocaleDateString('ar-SA')
+            };
+
+            let history = getHistory();
+            // Avoid exact duplicate at top
+            history = history.filter(h => !(h.value === item.value && h.format === item.format && h.name === item.name));
+            history.unshift(item);
+            if (history.length > 20) history = history.slice(0, 20);
+
+            localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+            renderHistoryList();
+            if (notify) showToast('تم حفظ المنتج في السجل السريع', 'success');
+        }
+
+        function loadHistoryItem(id) {
+            const history = getHistory();
+            const item = history.find(h => h.id === id);
+            if (!item) return;
+
+            els.format.value = item.format;
+            els.value.value = item.value;
+            els.productName.value = item.name || '';
+            els.productPrice.value = item.price || '';
+            els.productCurrency.value = item.currency || 'ر.س';
+            els.enableLabel.checked = item.enableLabel;
+            els.lineColor.value = item.lineColor || '#0f172a';
+            els.bgColor.value = item.bgColor || '#ffffff';
+
+            updateBarcode();
+            toggleHistoryModal();
+            showToast('تم استرجاع بيانات الباركود', 'success');
+        }
+
+        function deleteHistoryItem(id, event) {
+            event.stopPropagation();
+            const history = getHistory().filter(h => h.id !== id);
+            localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+            renderHistoryList();
+        }
+
+        function clearHistory() {
+            localStorage.removeItem(HISTORY_KEY);
+            renderHistoryList();
+            showToast('تم مسح السجل بالكامل', 'info');
+        }
+
+        function renderHistoryList() {
+            const history = getHistory();
+            const badge = document.getElementById('history-badge');
+            const list = document.getElementById('history-list');
+            badge.textContent = history.length;
+
+            if (history.length === 0) {
+                list.innerHTML = `
+                    <div class="text-center py-12 text-slate-400">
+                        <i data-lucide="inbox" class="w-12 h-12 mx-auto mb-3 opacity-40"></i>
+                        <p class="text-sm font-medium">لا توجد ملصقات محفوظة بعد</p>
+                        <p class="text-xs mt-1">سيتم حفظ الملصقات تلقائياً عند تصديرها</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            list.innerHTML = history.map(item => `
+                <div onclick="loadHistoryItem(${item.id})" class="group p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-indigo-500 dark:hover:border-indigo-500 bg-slate-50/50 dark:bg-slate-800/40 cursor-pointer transition-all flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2">
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300">${item.format}</span>
+                            <span class="font-mono text-xs font-bold truncate" dir="ltr">${item.value}</span>
+                        </div>
+                        <p class="text-sm font-bold text-slate-800 dark:text-slate-200 truncate mt-1">${item.name || 'بدون اسم منتج'}</p>
+                        <p class="text-xs text-slate-500 mt-0.5">${item.price ? `${item.price} ${item.currency} • ` : ''}${item.date}</p>
+                    </div>
+                    <button onclick="deleteHistoryItem(${item.id}, event)" title="حذف" class="p-2 text-slate-400 hover:text-rose-500 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function toggleHistoryModal() {
+            const modal = document.getElementById('history-modal');
+            modal.classList.toggle('hidden');
+            if (!modal.classList.contains('hidden')) {
+                renderHistoryList();
+            }
+        }
+
+        // ==========================================
+        // 5. Toast Notification Helper
+        // ==========================================
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const colors = {
+                success: 'bg-slate-900 dark:bg-slate-800 text-white border-emerald-500',
+                error: 'bg-rose-600 text-white border-rose-400',
+                info: 'bg-slate-800 text-white border-indigo-500'
+            };
+
+            const icons = {
+                success: 'check-circle-2',
+                error: 'alert-triangle',
+                info: 'info'
+            };
+
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border-r-4 text-xs sm:text-sm font-semibold transform transition-all duration-300 translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+            toast.innerHTML = `
+                <i data-lucide="${icons[type] || 'info'}" class="w-4 h-4 shrink-0 text-emerald-400"></i>
+                <span>${message}</span>
+            `;
+
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // ==========================================
+        // 6. Event Listeners Binding
+        // ==========================================
+        [
+            els.format, els.value, els.enableLabel,
+            els.productName, els.productPrice, els.productCurrency,
+            els.barWidth, els.barHeight, els.fontSize,
+            els.lineColor, els.bgColor, els.displayValue
+        ].forEach(el => {
+            el.addEventListener('input', updateBarcode);
+            el.addEventListener('change', updateBarcode);
+        });
+
+        // Initial Boot
+        updateBarcode();
+        renderHistoryList();
+    </script>
+</body>
+</html>
